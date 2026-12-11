@@ -32,6 +32,8 @@ public final class PandaColorsConfig {
     public int chatItemsMaxPerMessage = 5;
     public int chatItemsMaxPerWindow = 10;
     public int chatItemsWindowSeconds = 60;
+    // http:// and https:// links in chat show as a clickable [Link]
+    public boolean chatLinks = true;
     public List<String> itemTags = new ArrayList<>(List.of("[item]", "[i]", "[hand]"));
     public List<String> inventoryTags = new ArrayList<>(List.of("[inv]", "[inventory]"));
     public List<String> enderChestTags = new ArrayList<>(List.of("[echest]", "[ec]", "[enderchest]", "[ender]"));
