@@ -213,7 +213,7 @@ public class SignBlockEntityMixin {
         java.util.List<Component> lines = new java.util.ArrayList<>();
         final MutableComponent[] currentLine = {Component.empty()};
 
-        formattedText.visit((style, string) -> {
+        formattedText.visitUnbounded((style, string) -> {
             if (string.contains("\n")) {
                 String[] parts = string.split("\n", -1);
                 for (int i = 0; i < parts.length; i++) {

@@ -1,6 +1,7 @@
 package me.TreeOfSelf.PandaColors;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -22,8 +23,8 @@ public class PandaColors implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(NameColors::load);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			dispatcher.register(literal("pandacolors")
-				.then(literal("view").then(argument("id", StringArgumentType.word()).executes(ctx -> {
-					if (!ChatItems.open(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "id"))) {
+				.then(literal("view").then(argument("id", StringArgument.word()).executes(ctx -> {
+					if (!ChatItems.open(ctx.getSource().getPlayerOrException(), StringArgument.getString(ctx, "id"))) {
 						ctx.getSource().sendFailure(Component.literal("That link has expired."));
 						return 0;
 					}
@@ -31,7 +32,7 @@ public class PandaColors implements ModInitializer {
 				}))));
 
 			dispatcher.register(literal("namecolor")
-				.requires(source -> PandaColorsConfig.get().nameColor)
+				.requires(PermissionPredicates.custom(context -> PandaColorsConfig.get().nameColor, false))
 				.executes(ctx -> {
 					ctx.getSource().sendSystemMessage(Component.literal("Usage: /namecolor <format>, e.g. /namecolor <gr:red:gold> or /namecolor <aqua><bold>. /namecolor clear removes it.").withStyle(ChatFormatting.GRAY));
 					return 1;
@@ -41,13 +42,13 @@ public class PandaColors implements ModInitializer {
 					ctx.getSource().sendSystemMessage(Component.literal("Name color removed.").withStyle(ChatFormatting.GREEN));
 					return 1;
 				}))
-				.then(argument("format", StringArgumentType.greedyString()).executes(ctx -> {
+				.then(argument("format", StringArgument.greedyString()).executes(ctx -> {
 					ServerPlayer player = ctx.getSource().getPlayerOrException();
 					if (!Perms.can(player, Perms.NAME_COLOR)) {
 						ctx.getSource().sendFailure(Component.literal("You don't have the Colored Name perk. Try /vote"));
 						return 0;
 					}
-					String format = StringArgumentType.getString(ctx, "format").trim();
+					String format = StringArgument.getString(ctx, "format").trim();
 					Component name = NameColors.build(format, player.getPlainTextName());
 					if (name == null) {
 						ctx.getSource().sendFailure(Component.literal("That format changes the text of your name. Use only colors and styles, e.g. <gr:red:gold> or &c&l"));

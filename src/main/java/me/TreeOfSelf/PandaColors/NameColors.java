@@ -65,7 +65,7 @@ public final class NameColors {
         Component parsed = TextFormattingHelper.formatStyledInput(format + name.replace("_", "\\_"));
         MutableComponent out = Component.empty();
         StringBuilder plain = new StringBuilder();
-        parsed.visit((style, text) -> {
+        parsed.visitUnbounded((style, text) -> {
             plain.append(text);
             out.append(Component.literal(text).withStyle(Style.EMPTY
                     .withColor(style.getColor())
