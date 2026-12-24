@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.ItemContainerContents;
 
 import java.util.ArrayDeque;
@@ -146,7 +145,7 @@ public final class ChatItems {
                     items.set(4, stack);
                     view = new Snapshot(stack.getHoverName(), MenuType.GENERIC_3x3, items);
                 }
-                HoverEvent hover = new HoverEvent.ShowItem(ItemStackTemplate.fromNonEmptyStack(stack));
+                HoverEvent hover = ItemHover.of(stack);
                 yield bracketed(itemName).withStyle(st -> st.withHoverEvent(hover).withClickEvent(viewClick(store(view))));
             }
             case INVENTORY -> {

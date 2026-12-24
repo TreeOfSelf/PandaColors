@@ -6,6 +6,7 @@
     "AnvilScreenHandlerMixin",
     "FirstJoinMessageMixin",
     "ForgingScreenHandlerMixin",
+    "ItemStackMixin",
     "MsgCommandMixin",
     "PlayerDisplayNameMixin",
     "PlayerListMixin",
