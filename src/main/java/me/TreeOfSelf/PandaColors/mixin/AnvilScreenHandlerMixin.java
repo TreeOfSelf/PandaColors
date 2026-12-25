@@ -3,6 +3,7 @@ package me.TreeOfSelf.PandaColors.mixin;
 import me.TreeOfSelf.PandaColors.PandaColorsConfig;
 import me.TreeOfSelf.PandaColors.Perms;
 import me.TreeOfSelf.PandaColors.TextFormattingHelper;
+import me.TreeOfSelf.PandaColors.TypedName;
 import me.TreeOfSelf.PandaColors.mixin.accessor.ForgingScreenHandlerAccessor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AnvilMenu.class)
@@ -46,25 +48,21 @@ public abstract class AnvilScreenHandlerMixin {
         return PandaColorsConfig.get().anvil && Perms.can(((ForgingScreenHandlerAccessor) this).pandaColors$getPlayer(), Perms.ANVIL);
     }
 
-    @Inject(method = "setItemName", at = @At("HEAD"), cancellable = true)
-    private void checkIfRestoringOriginal(String name, CallbackInfoReturnable<Boolean> cir) {
+    // The text field shows the name the way it was typed (<red>Sword). Sent back like that it is still the same name,
+    // so the anvil gets the name the item already has and leaves it alone
+    @ModifyVariable(method = "setItemName", at = @At("HEAD"), argsOnly = true)
+    private String pandaColors$sameName(String name) {
         if (!pandaColors$enabled()) {
-            return;
+            return name;
         }
-        ForgingScreenHandlerAccessor access = (ForgingScreenHandlerAccessor) this;
-        ItemStack inputStack = access.pandaColors$getInput().getItem(0);
-        if (!inputStack.isEmpty()) {
-            CustomData customData = inputStack.get(DataComponents.CUSTOM_DATA);
-            if (customData != null) {
-                CompoundTag nbt = customData.copyTag();
-                if (nbt.contains("panda_colors_original_name")) {
-                    String originalName = nbt.getString("panda_colors_original_name").orElse("");
-                    if (name.equals(originalName)) {
-                        cir.setReturnValue(false);
-                    }
-                }
-            }
-        }
+        ItemStack inputStack = ((ForgingScreenHandlerAccessor) this).pandaColors$getInput().getItem(0);
+        return name.equals(TypedName.of(inputStack)) ? inputStack.getHoverName().getString() : name;
+    }
+
+    // Only enchanted, repaired or combined
+    @Unique
+    private boolean pandaColors$unchanged(ItemStack inputStack) {
+        return inputStack.has(DataComponents.CUSTOM_NAME) && inputStack.getHoverName().getString().equals(this.itemName);
     }
 
     @Inject(method = "setItemName", at = @At("TAIL"))
@@ -81,14 +79,14 @@ public abstract class AnvilScreenHandlerMixin {
                     CustomData existingData = resultStack.get(DataComponents.CUSTOM_DATA);
                     if (existingData != null) {
                         CompoundTag nbtData = existingData.copyTag();
-                        nbtData.remove("panda_colors_original_name");
+                        nbtData.remove(TypedName.KEY);
                         if (nbtData.isEmpty()) {
                             resultStack.remove(DataComponents.CUSTOM_DATA);
                         } else {
                             resultStack.set(DataComponents.CUSTOM_DATA, CustomData.of(nbtData));
                         }
                     }
-                } else if (this.itemName != null && !this.itemName.isEmpty()) {
+                } else if (this.itemName != null && !this.itemName.isEmpty() && !pandaColors$unchanged(access.pandaColors$getInput().getItem(0))) {
                     CustomData existingData = resultStack.get(DataComponents.CUSTOM_DATA);
                     CompoundTag finalData;
                     if (existingData != null) {
@@ -96,7 +94,7 @@ public abstract class AnvilScreenHandlerMixin {
                     } else {
                         finalData = new CompoundTag();
                     }
-                    finalData.putString("panda_colors_original_name", this.itemName);
+                    finalData.putString(TypedName.KEY, this.itemName);
 
                     resultStack.set(DataComponents.CUSTOM_DATA, CustomData.of(finalData));
                 }

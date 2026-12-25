@@ -2,6 +2,7 @@ package me.TreeOfSelf.PandaColors.mixin;
 
 import me.TreeOfSelf.PandaColors.PandaColorsConfig;
 import me.TreeOfSelf.PandaColors.Perms;
+import me.TreeOfSelf.PandaColors.TypedName;
 import me.TreeOfSelf.PandaColors.mixin.accessor.ForgingScreenHandlerAccessor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -13,9 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ItemCombinerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.WrittenBookContent;
-import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -45,14 +44,10 @@ public class ForgingScreenHandlerMixin {
                 if (!inputStack.isEmpty()) {
                     ItemStack displayStack = null;
 
-                    CustomData customData = inputStack.get(DataComponents.CUSTOM_DATA);
-                    if (customData != null) {
-                        CompoundTag nbt = customData.copyTag();
-                        if (nbt.contains("panda_colors_original_name")) {
-                            String originalName = nbt.getString("panda_colors_original_name").orElse("");
-                            displayStack = inputStack.copy();
-                            displayStack.set(DataComponents.CUSTOM_NAME, Component.literal(originalName));
-                        }
+                    String typedName = TypedName.of(inputStack);
+                    if (typedName != null) {
+                        displayStack = inputStack.copy();
+                        displayStack.set(DataComponents.CUSTOM_NAME, Component.literal(typedName));
                     }
 
                     if (displayStack == null) {
