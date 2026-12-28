@@ -31,9 +31,7 @@ public class ForgingScreenHandlerMixin {
 
     @Inject(method = "slotsChanged", at = @At("HEAD"))
     private void restoreOriginalNameFromInput(Container inventory, CallbackInfo ci) {
-        if (!PandaColorsConfig.get().anvil || !Perms.can(this.player, Perms.ANVIL)) {
-            return;
-        }
+        boolean allowed = PandaColorsConfig.get().anvil && Perms.can(this.player, Perms.ANVIL);
         ItemCombinerMenu self = (ItemCombinerMenu) (Object) this;
 
         if (self instanceof AnvilMenu) {
@@ -44,13 +42,16 @@ public class ForgingScreenHandlerMixin {
                 if (!inputStack.isEmpty()) {
                     ItemStack displayStack = null;
 
-                    String typedName = TypedName.of(inputStack);
+                    String typedName = allowed ? TypedName.of(inputStack) : null;
+                    if (typedName == null && inputStack.has(DataComponents.CUSTOM_NAME) && TypedName.hasTranslation(inputStack.get(DataComponents.CUSTOM_NAME))) {
+                        typedName = inputStack.getHoverName().getString();
+                    }
                     if (typedName != null) {
                         displayStack = inputStack.copy();
                         displayStack.set(DataComponents.CUSTOM_NAME, Component.literal(typedName));
                     }
 
-                    if (displayStack == null) {
+                    if (displayStack == null && allowed) {
                         WrittenBookContent bookContent = inputStack.get(DataComponents.WRITTEN_BOOK_CONTENT);
                         if (bookContent != null) {
                             String titleRaw = bookContent.title().raw();

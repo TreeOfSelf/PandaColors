@@ -5,8 +5,12 @@ import me.TreeOfSelf.PandaColors.Perms;
 import me.TreeOfSelf.PandaColors.TextFormattingHelper;
 import me.TreeOfSelf.PandaColors.TypedName;
 import me.TreeOfSelf.PandaColors.mixin.accessor.ForgingScreenHandlerAccessor;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -18,7 +22,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AnvilMenu.class)
@@ -48,21 +52,28 @@ public abstract class AnvilScreenHandlerMixin {
         return PandaColorsConfig.get().anvil && Perms.can(((ForgingScreenHandlerAccessor) this).pandaColors$getPlayer(), Perms.ANVIL);
     }
 
-    // The text field shows the name the way it was typed (<red>Sword). Sent back like that it is still the same name,
-    // so the anvil gets the name the item already has and leaves it alone
-    @ModifyVariable(method = "setItemName", at = @At("HEAD"), argsOnly = true)
-    private String pandaColors$sameName(String name) {
-        if (!pandaColors$enabled()) {
-            return name;
-        }
-        ItemStack inputStack = ((ForgingScreenHandlerAccessor) this).pandaColors$getInput().getItem(0);
-        return name.equals(TypedName.of(inputStack)) ? inputStack.getHoverName().getString() : name;
+    // Enchanting, repairing or combining without touching the text field never changes the name, whoever does it
+    @WrapOperation(method = "createResult", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"))
+    private boolean pandaColors$sameName(String sent, Object current, Operation<Boolean> original) {
+        return original.call(sent, current) || pandaColors$unchanged(((ForgingScreenHandlerAccessor) this).pandaColors$getInput().getItem(0));
     }
 
-    // Only enchanted, repaired or combined
+    // No name received at all (a blocked rename packet) is not the same as a cleared name
+    @WrapOperation(method = "createResult", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;has(Lnet/minecraft/core/component/DataComponentType;)Z"))
+    private boolean pandaColors$keepWithoutName(ItemStack stack, DataComponentType<?> type, Operation<Boolean> original) {
+        return original.call(stack, type) && (type != DataComponents.CUSTOM_NAME || this.itemName != null);
+    }
+
+    // The name typed for one item is not for the next one
+    @Inject(method = "createResult", at = @At("HEAD"))
+    private void pandaColors$forgetName(CallbackInfo ci) {
+        ForgingScreenHandlerAccessor access = (ForgingScreenHandlerAccessor) this;
+        if (access.pandaColors$getPlayer() instanceof ServerPlayer && access.pandaColors$getInput().getItem(0).isEmpty()) this.itemName = null;
+    }
+
     @Unique
     private boolean pandaColors$unchanged(ItemStack inputStack) {
-        return inputStack.has(DataComponents.CUSTOM_NAME) && inputStack.getHoverName().getString().equals(this.itemName);
+        return this.itemName != null && TypedName.isSame(inputStack, this.itemName);
     }
 
     @Inject(method = "setItemName", at = @At("TAIL"))
