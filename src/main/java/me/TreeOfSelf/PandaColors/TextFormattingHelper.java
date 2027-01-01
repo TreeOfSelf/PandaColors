@@ -39,6 +39,8 @@ public class TextFormattingHelper {
     // server's own chat links ([item], [inv], ...) should be clickable
     private static final NodeParser PARSER_WITH_MARKDOWN;
     private static final NodeParser PARSER_BASIC;
+    // ||spoilers|| too: only where the text can be hovered (chat and signed books)
+    private static final NodeParser PARSER_WITH_SPOILERS;
 
     // Formatting that isn't color, allowed without the chat permission
     private static final Set<String> STYLE_TAGS = Set.of(
@@ -304,6 +306,18 @@ public class TextFormattingHelper {
                         MarkdownLiteParserV1.MarkdownFormat.ITALIC,
                         MarkdownLiteParserV1.MarkdownFormat.UNDERLINE,
                         MarkdownLiteParserV1.MarkdownFormat.STRIKETHROUGH,
+                        MarkdownLiteParserV1.MarkdownFormat.QUOTE
+                )
+                .build();
+
+        PARSER_WITH_SPOILERS = new ParserBuilder()
+                .simplifiedTextFormat()
+                .customTagRegistry(registry)
+                .markdown(
+                        MarkdownLiteParserV1.MarkdownFormat.BOLD,
+                        MarkdownLiteParserV1.MarkdownFormat.ITALIC,
+                        MarkdownLiteParserV1.MarkdownFormat.UNDERLINE,
+                        MarkdownLiteParserV1.MarkdownFormat.STRIKETHROUGH,
                         MarkdownLiteParserV1.MarkdownFormat.SPOILER,
                         MarkdownLiteParserV1.MarkdownFormat.QUOTE
                 )
@@ -365,8 +379,12 @@ public class TextFormattingHelper {
 
     // &-codes as the tags the parser already knows, so they mix with <red>, gradients and markdown.
     // Like vanilla, a color code (&0-&f, &#rrggbb) or &r ends every style an earlier &-code started; tags typed with <> stay open.
-    // \&e is a plain "&e".
+    // Only lowercase codes, so Q&A and D&D stay as typed. \&e is a plain "&e".
     public static String ampersandToTags(String input) {
+        return ampersandToTags(input, false);
+    }
+
+    private static String ampersandToTags(String input, boolean anyCase) {
         if (input == null || !PandaColorsConfig.get().ampersandCodes || input.indexOf('&') < 0) return input;
         StringBuilder out = new StringBuilder(input.length() + 16);
         // &-tags still open, with how many typed tags deep each was opened; only the ones at the current depth get closed,
@@ -400,7 +418,7 @@ public class TextFormattingHelper {
                 out.append(c);
                 continue;
             }
-            char code = Character.toLowerCase(input.charAt(i + 1));
+            char code = anyCase ? Character.toLowerCase(input.charAt(i + 1)) : input.charAt(i + 1);
             String color = null;
             int skip = 1;
             if (code == '#' && i + 8 <= n && input.substring(i + 2, i + 8).matches("[0-9a-fA-F]{6}")) {
@@ -460,7 +478,7 @@ public class TextFormattingHelper {
                 char next = chars[i + 1];
                 boolean isValidCode = (next >= '0' && next <= '9')
                         || (next >= 'a' && next <= 'f')
-                        || (next >= 'k' && next <= 'r');
+                        || (next >= 'k' && next <= 'o') || next == 'r';
                 if (isValidCode) {
                     if (i > 0 && chars[i - 1] == '\\') {
                         result.setLength(result.length() - 1);
@@ -479,12 +497,27 @@ public class TextFormattingHelper {
         return result.toString();
     }
 
-    public static Component formatTextWithCustomCodes(String text) {
-        if (text == null || text.isEmpty()) return Component.empty();
+    // The parser takes every backslash before a symbol as an escape. Only the ones in front of something that would format
+    // are: \*, \_, \~, \< and \| with spoilers. The rest (/\/\ario) is text, and so is the arm of the shrug.
+    private static String keepBackslashes(String text, boolean markdown, boolean spoilers) {
+        if (text.indexOf('\\') < 0) return text;
+        String escapable = !markdown ? "<" : spoilers ? "<*_~|" : "<*_~";
+        StringBuilder out = new StringBuilder(text.length() + 8);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\\') {
+                boolean escape = i + 1 < text.length() && escapable.indexOf(text.charAt(i + 1)) >= 0;
+                boolean shrug = i > 0 && text.charAt(i - 1) == '¯';
+                if (!escape || shrug) out.append("\\\\");
+                if (!escape) continue;
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
 
-        String processed = text.replace("<ra>", "<gr:red:yellow:green>");
-        NodeParser parser = PandaColorsConfig.get().markdown ? PARSER_WITH_MARKDOWN : PARSER_BASE;
-        return parser.parseNode(TextNode.of(processed)).toComponent(ParserContext.of(), true);
+    private static Component parse(NodeParser parser, String text) {
+        return parser.parseNode(TextNode.of(text.replace("<ra>", "<gr:red:yellow:green>"))).toComponent(ParserContext.of(), true);
     }
 
     // Plain text of what the formatting would produce: tags, markdown and &-codes removed (for players without the permission)
@@ -500,7 +533,20 @@ public class TextFormattingHelper {
 
     public static Component formatStyledInput(String text) {
         if (text == null || text.isEmpty()) return Component.empty();
-        return formatTextWithCustomCodes(ampersandToTags(text));
+        boolean markdown = PandaColorsConfig.get().markdown;
+        return parse(markdown ? PARSER_WITH_MARKDOWN : PARSER_BASE, keepBackslashes(ampersandToTags(text), markdown, false));
+    }
+
+    public static Component formatWithSpoilers(String text) {
+        if (text == null || text.isEmpty()) return Component.empty();
+        boolean markdown = PandaColorsConfig.get().markdown;
+        return parse(markdown ? PARSER_WITH_SPOILERS : PARSER_BASE, keepBackslashes(ampersandToTags(text), markdown, true));
+    }
+
+    // What a name typed before 1.4.0 turned into (spoilers, uppercase codes, every backslash an escape), to recognize it
+    public static String oldPlainText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        return parse(PandaColorsConfig.get().markdown ? PARSER_WITH_SPOILERS : PARSER_BASE, ampersandToTags(text, true)).getString();
     }
 
     public static Component formatBasicMarkdown(String text) {
@@ -509,6 +555,6 @@ public class TextFormattingHelper {
             return Component.literal(stripFormatting(text));
         }
         // &l &o &n &m &k work, color codes are removed (the basic parser strips <c:...>)
-        return PARSER_BASIC.parseNode(TextNode.of(ampersandToTags(text))).toComponent(ParserContext.of(), true);
+        return parse(PARSER_BASIC, keepBackslashes(ampersandToTags(text), true, true));
     }
 }

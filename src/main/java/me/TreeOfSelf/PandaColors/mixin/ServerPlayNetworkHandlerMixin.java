@@ -53,6 +53,7 @@ public abstract class ServerPlayNetworkHandlerMixin {
         return ChatFormatter.format(this.player, message);
     }
 
+    // A draft shows as typed and signing removes the formatting without the permission, so only section-sign codes go here
     // The filtered page list is immutable, so build a new list instead of mutating it (mutating threw and silently dropped the edit)
     @ModifyVariable(method = "updateBookContents", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private List<FilteredText> pandaColors$mapBookPages(List<FilteredText> contents) {
@@ -61,7 +62,7 @@ public abstract class ServerPlayNetworkHandlerMixin {
         if (!Perms.can(this.player, Perms.BOOK)) {
             return contents.stream()
                     .map(page -> new FilteredText(
-                            TextFormattingHelper.stripFormatting(page.raw()),
+                            page.raw().replaceAll("§.?", ""),
                             page.mask()
                     ))
                     .toList();
@@ -85,7 +86,7 @@ public abstract class ServerPlayNetworkHandlerMixin {
         List<Filterable<Component>> pages = contents.stream()
                 .map(page -> this.filterableFromOutgoing(page).map(raw ->
                         canFormat
-                                ? TextFormattingHelper.formatStyledInput(raw)
+                                ? TextFormattingHelper.formatWithSpoilers(raw)
                                 : Component.literal(TextFormattingHelper.stripFormatting(raw))
                 ))
                 .toList();

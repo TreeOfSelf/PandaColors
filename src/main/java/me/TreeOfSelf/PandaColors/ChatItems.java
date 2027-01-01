@@ -56,25 +56,27 @@ public final class ChatItems {
         return findTag(text.toLowerCase(Locale.ROOT), 0) != null;
     }
 
-    // Splits the message at the tags. Text parts go through `text`, tags become item/inventory links.
-    public static MutableComponent build(ServerPlayer player, String message, java.util.function.Function<String, Component> text) {
-        MutableComponent out = Component.empty();
+    // Swaps each tag for the stand-in of its item/inventory link
+    public static String replace(ServerPlayer player, String message, ChatParts parts) {
+        StringBuilder out = new StringBuilder();
         String lower = message.toLowerCase(Locale.ROOT);
         int maxPerMessage = PandaColorsConfig.get().chatItemsMaxPerMessage;
         int count = 0;
         int pos = 0;
-        while (true) {
-            if (maxPerMessage > 0 && count >= maxPerMessage) break;
+        while (!parts.isFull() && (maxPerMessage <= 0 || count < maxPerMessage)) {
             Match match = findTag(lower, pos);
             if (match == null) break;
-            if (match.start > pos) out.append(text.apply(message.substring(pos, match.start)));
+            out.append(message, pos, match.start);
             Component link = allowSnapshot(player.getUUID()) ? link(player, match.kind) : null;
-            out.append(link != null ? link : Component.literal(message.substring(match.start, match.end)));
-            if (link != null) count++;
+            if (link != null) {
+                out.append(parts.add(link, link.getString()));
+                count++;
+            } else {
+                out.append(message, match.start, match.end);
+            }
             pos = match.end;
         }
-        if (pos < message.length()) out.append(text.apply(message.substring(pos)));
-        return out;
+        return out.append(message, pos, message.length()).toString();
     }
 
     private static boolean allowSnapshot(UUID uuid) {

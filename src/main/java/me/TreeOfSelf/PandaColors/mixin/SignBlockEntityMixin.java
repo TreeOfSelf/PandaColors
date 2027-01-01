@@ -171,7 +171,7 @@ public class SignBlockEntityMixin {
     }
 
     @Unique
-    private static final java.util.regex.Pattern FORMAT_TOKEN = java.util.regex.Pattern.compile("<[^<>]*>|&[0-9a-fk-orA-FK-OR]");
+    private static final java.util.regex.Pattern FORMAT_TOKEN = java.util.regex.Pattern.compile("<[^<>]*>|&[0-9a-fk-or]");
 
     @Unique
     private static JsonObject previousLines(SignBlockEntity self, SignTextSlot slot) {

@@ -25,7 +25,7 @@ public class FirstJoinMessageMixin {
         String[] parts = template.split("%player%", -1);
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) out.append(player.getDisplayName());
-            if (!parts[i].isEmpty()) out.append(TextFormattingHelper.formatStyledInput(parts[i]));
+            if (!parts[i].isEmpty()) out.append(TextFormattingHelper.formatWithSpoilers(parts[i]));
         }
         return out;
     }

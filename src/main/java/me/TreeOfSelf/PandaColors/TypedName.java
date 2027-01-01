@@ -17,7 +17,8 @@ public final class TypedName {
         String typed = customData.copyTag().getString(KEY).orElse(null);
         if (typed == null) return null;
         String current = stack.getHoverName().getString();
-        return typed.equals(current) || TextFormattingHelper.formatStyledInput(typed).getString().equals(current) ? typed : null;
+        return typed.equals(current) || TextFormattingHelper.formatStyledInput(typed).getString().equals(current)
+                || TextFormattingHelper.oldPlainText(typed).equals(current) ? typed : null;
     }
 
     // Whether the text from the anvil is the name the item already has. The text field holds 50 characters and

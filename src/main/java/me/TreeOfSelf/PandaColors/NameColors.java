@@ -12,10 +12,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 // /namecolor: a format (like <gr:red:gold> or &c) applied to the player's name in chat and the tab list.
 // Saved in <world>/pandacolors_names.json as the format the player typed.
@@ -24,6 +26,7 @@ public final class NameColors {
     private static final Gson GSON = new Gson();
     private static final LevelResource FILE = new LevelResource("pandacolors_names.json");
 
+    private static final Pattern UPPER_CODE = Pattern.compile("&[A-FK-OR]");
     private static final Map<UUID, String> FORMATS = new ConcurrentHashMap<>();
     private static final Map<UUID, Component> NAMES = new ConcurrentHashMap<>();
     private static Path path;
@@ -61,6 +64,8 @@ public final class NameColors {
 
     // Colors and bold/italic/underline/strikethrough only, and the text must still read exactly as the name
     public static Component build(String format, String name) {
+        // No text to confuse with codes here, so &C works like &c
+        format = UPPER_CODE.matcher(format).replaceAll(m -> m.group().toLowerCase(Locale.ROOT));
         // Underscores escaped so markdown doesn't eat them
         Component parsed = TextFormattingHelper.formatStyledInput(format + name.replace("_", "\\_"));
         MutableComponent out = Component.empty();

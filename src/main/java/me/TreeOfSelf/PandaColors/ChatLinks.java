@@ -3,11 +3,9 @@ package me.TreeOfSelf.PandaColors;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 
 import java.net.URI;
-import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,34 +13,35 @@ import java.util.regex.Pattern;
 // shift-click puts it in the chat box. The insertion also lets the Discord relay send the real link.
 public final class ChatLinks {
 
-    private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"]*[^\\s<>\".,!?;:)\\]}']", Pattern.CASE_INSENSITIVE);
+    // | is never part of a link, and * or ~ at the end is markdown around it
+    private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"|]*[^\\s<>\"|.,!?;:)\\]}'*~]", Pattern.CASE_INSENSITIVE);
     private static final TextColor BLURPLE = TextColor.fromRgb(0x5865F2);
 
     public static boolean hasLink(String text) {
         return URL.matcher(text).find();
     }
 
-    // Splits the text at links. Text parts go through `text`, links become [Link] tags.
-    public static Component build(String message, Function<String, Component> text) {
+    // Swaps each link for its stand-in
+    public static String replace(String message, ChatParts parts) {
         Matcher m = URL.matcher(message);
-        if (!m.find()) return text.apply(message);
-        MutableComponent out = Component.empty();
+        StringBuilder out = new StringBuilder();
         int pos = 0;
-        do {
-            if (m.start() > pos) out.append(text.apply(message.substring(pos, m.start())));
-            out.append(tag(m.group()));
+        while (!parts.isFull() && m.find()) {
+            Component tag = tag(m.group());
+            if (tag == null) continue;
+            out.append(message, pos, m.start()).append(parts.add(tag, m.group()));
             pos = m.end();
-        } while (m.find());
-        if (pos < message.length()) out.append(text.apply(message.substring(pos)));
-        return out;
+        }
+        return out.append(message, pos, message.length()).toString();
     }
 
+    // null if it isn't a valid link
     private static Component tag(String url) {
         URI uri;
         try {
             uri = URI.create(url);
         } catch (IllegalArgumentException e) {
-            return Component.literal(url);
+            return null;
         }
         return Component.literal("[Link]").withStyle(s -> s
                 .withColor(BLURPLE)
